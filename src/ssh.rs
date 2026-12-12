@@ -38,7 +38,8 @@ fn is_fresh(cert: &Path) -> bool {
 
 fn sign(paths: &Paths, key: &Path, user: &str) -> Outcome<String> {
     let public_key = read_trimmed(&key.with_extension("pub"))?;
-    let body = json!({ "public_key": public_key, "valid_principals": user, "cert_type": "user", "ttl": format!("{CERT_SECONDS}s") });
+    let body =
+        json!({ "public_key": public_key, "valid_principals": user, "cert_type": "user", "ttl": format!("{CERT_SECONDS}s") });
     send_authed(paths, "POST", &format!("ssh/sign/{user}"), Some(body))?
         .pointer("/data/signed_key")
         .and_then(Value::as_str)

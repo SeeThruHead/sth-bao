@@ -13,6 +13,7 @@ pub const FRESH_FOR_SECONDS: u64 = 300;
 
 pub enum ApiError {
     NotFound,
+    Forbidden(String),
     Failed(String),
 }
 
@@ -20,6 +21,7 @@ impl From<ApiError> for String {
     fn from(error: ApiError) -> String {
         match error {
             ApiError::NotFound => "OpenBao answered 404: nothing there".to_string(),
+            ApiError::Forbidden(detail) => format!("OpenBao answered 403: {detail}"),
             ApiError::Failed(message) => message,
         }
     }
@@ -39,11 +41,7 @@ pub struct Paths {
 
 pub fn paths() -> Outcome<Paths> {
     let home = std::env::var("HOME").map(PathBuf::from).map_err(|_| "HOME is not set".to_string())?;
-    Ok(Paths {
-        config: home.join(".config/openbao"),
-        cache: home.join(".cache/sth-bao"),
-        ssh: home.join(".ssh"),
-    })
+    Ok(Paths { config: home.join(".config/openbao"), cache: home.join(".cache/sth-bao"), ssh: home.join(".ssh") })
 }
 
 pub fn now() -> u64 {
@@ -51,9 +49,7 @@ pub fn now() -> u64 {
 }
 
 pub fn read_trimmed(path: &Path) -> Outcome<String> {
-    fs::read_to_string(path)
-        .map(|s| s.trim().to_string())
-        .map_err(|e| format!("cannot read {}: {e}", path.display()))
+    fs::read_to_string(path).map(|s| s.trim().to_string()).map_err(|e| format!("cannot read {}: {e}", path.display()))
 }
 
 pub fn write_private(path: &Path, contents: &str) -> Outcome<()> {
@@ -73,18 +69,16 @@ fn addr() -> String {
     std::env::var("BAO_ADDR").unwrap_or_else(|_| DEFAULT_ADDR.to_string())
 }
 
+fn error_detail(response: ureq::Response) -> String {
+    let body = response.into_string().unwrap_or_default();
+    serde_json::from_str::<Value>(&body).ok().and_then(|v| v.get("errors").cloned()).map(|e| e.to_string()).unwrap_or(body)
+}
+
 fn api_error(error: ureq::Error) -> ApiError {
     match error {
         ureq::Error::Status(404, _) => ApiError::NotFound,
-        ureq::Error::Status(code, response) => {
-            let body = response.into_string().unwrap_or_default();
-            let detail = serde_json::from_str::<Value>(&body)
-                .ok()
-                .and_then(|v| v.get("errors").cloned())
-                .map(|e| e.to_string())
-                .unwrap_or(body);
-            ApiError::Failed(format!("OpenBao answered {code}: {detail}"))
-        }
+        ureq::Error::Status(403, response) => ApiError::Forbidden(error_detail(response)),
+        ureq::Error::Status(code, response) => ApiError::Failed(format!("OpenBao answered {code}: {}", error_detail(response))),
         other => ApiError::Failed(format!("cannot reach OpenBao: {other}")),
     }
 }

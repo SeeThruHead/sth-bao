@@ -7,6 +7,7 @@ agent, using its machine's AppRole, so nobody handles tokens by hand.
 sth-bao get shared/gitea/admin token          # one field's value
 sth-bao get shared/gitea/admin                # every field, as JSON
 sth-bao put shared/gitea/admin token < file   # set one field from stdin, keep the rest
+sth-bao put service/x token --replace < file  # write only this field, no read first; drops the rest
 sth-bao list shared/
 eval "$(sth-bao db health-ro | sed 's/^/export /')"   # one-hour Postgres login
 sth-bao ssh sth@192.168.0.29 -- uptime        # one-hour SSH certificate, then ssh

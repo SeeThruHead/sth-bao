@@ -18,8 +18,16 @@ struct Cli {
 enum Cmd {
     #[command(about = "Print a KV secret: one field's raw value, or every field as JSON")]
     Get { path: String, field: Option<String> },
-    #[command(about = "Set one field of a KV secret, reading the value from stdin; other fields are kept")]
-    Put { path: String, field: String },
+    #[command(about = "Set one field of a KV secret, reading the value from stdin; other fields are kept unless --replace")]
+    Put {
+        path: String,
+        field: String,
+        #[arg(
+            long,
+            help = "Replace the whole secret with only this field, without reading it first: any other fields are dropped. For paths this machine may write but not read"
+        )]
+        replace: bool,
+    },
     #[command(about = "List the keys under a KV folder")]
     List { path: Option<String> },
     #[command(about = "Short-lived Postgres login for a database role, as PGUSER/PGPASSWORD lines (or JSON)")]
@@ -34,7 +42,9 @@ enum Cmd {
         #[arg(last = true)]
         args: Vec<String>,
     },
-    #[command(about = "Print ssh options (-i, CertificateFile) carrying a fresh certificate for user, for scp, rsync and the like")]
+    #[command(
+        about = "Print ssh options (-i, CertificateFile) carrying a fresh certificate for user, for scp, rsync and the like"
+    )]
     SshArgs { user: String },
     #[command(about = "Print a valid OpenBao token for this machine")]
     Token,
@@ -53,12 +63,19 @@ fn main() -> ExitCode {
 fn run(paths: &Paths, command: Cmd) -> Outcome<()> {
     match command {
         Cmd::Get { path, field } => kv::get(paths, &path, field.as_deref()),
-        Cmd::Put { path, field } => kv::put(paths, &path, &field),
+        Cmd::Put { path, field, replace } => kv::put(paths, &path, &field, put_mode(replace)),
         Cmd::List { path } => kv::list(paths, path.as_deref().unwrap_or("")),
         Cmd::Db { role, json } => database_login(paths, &role, json),
         Cmd::Ssh { target, args } => ssh::connect(paths, &target, &args),
         Cmd::SshArgs { user } => ssh::print_options(paths, &user),
         Cmd::Token => client::token(paths).map(|t| println!("{t}")),
+    }
+}
+
+fn put_mode(replace: bool) -> kv::PutMode {
+    match replace {
+        true => kv::PutMode::ReplaceSecret,
+        false => kv::PutMode::KeepOtherFields,
     }
 }
 
