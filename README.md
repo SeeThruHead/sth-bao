@@ -13,7 +13,29 @@ eval "$(sth-bao db health-ro | sed 's/^/export /')"   # one-hour Postgres login
 sth-bao ssh sth@192.168.0.29 -- uptime        # one-hour SSH certificate, then ssh
 rsync -e "ssh $(sth-bao ssh-args sth)" ...    # the same certificate for other tools
 sth-bao token                                 # a token, for tools that need one
+sth-bao git-token sth/homelab                 # a ten-minute git-gate token for one repo
 ```
+
+## git through git-gate
+
+`sth-bao git-credential` is a git credential helper for git-gate (`git.sthloc.vip`), which gives short-lived
+tokens that each cover one repo:
+
+```ini
+[credential "https://git.sthloc.vip"]
+	useHttpPath = true
+	helper =
+	helper = !sth-bao git-credential
+```
+
+- On `get` it answers only for the gate's origins (`GIT_GATE_ORIGINS`, comma separated, default
+  `https://git.sthloc.vip`) and only when git names a single repo as `owner/name`; anything else gets no answer.
+- It asks git-gate's `IssueRepoToken` for write access with this machine's OpenBao token, and prints
+  `username=git-gate`, the token as the password and its expiry. Whether the machine may write is OpenBao
+  policy on `git/<owner>/<repo>`.
+- `store` and `erase` do nothing: the next `get` asks for a fresh token.
+- For the Gitea API through the gate, `git-token` prints the same kind of token. The gate takes it only as
+  Basic auth, user `git-gate` and the token as the password, never as `Authorization: token`.
 
 - Credentials: `~/.config/openbao/role-id` and `secret-id` (mode 600), one pair per machine.
 - Tokens last an hour and are cached in `~/.cache/sth-bao/token.json` (mode 600) until five minutes before

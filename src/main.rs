@@ -1,8 +1,9 @@
 mod client;
+mod gate;
 mod kv;
 mod ssh;
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use client::{send_authed, Outcome, Paths};
 use serde_json::{json, Value};
 use std::process::ExitCode;
@@ -48,6 +49,21 @@ enum Cmd {
     SshArgs { user: String },
     #[command(about = "Print a valid OpenBao token for this machine")]
     Token,
+    #[command(
+        about = "git credential helper for git-gate: answers get with a short-lived token for the one repo git asked about"
+    )]
+    GitCredential { operation: CredentialOperation },
+    #[command(
+        about = "Print a short-lived git-gate token for one repo (owner/name), for Gitea API calls: send it as Basic auth, user git-gate, password the token"
+    )]
+    GitToken { repo: String },
+}
+
+#[derive(Clone, ValueEnum)]
+enum CredentialOperation {
+    Get,
+    Store,
+    Erase,
 }
 
 fn main() -> ExitCode {
@@ -69,6 +85,9 @@ fn run(paths: &Paths, command: Cmd) -> Outcome<()> {
         Cmd::Ssh { target, args } => ssh::connect(paths, &target, &args),
         Cmd::SshArgs { user } => ssh::print_options(paths, &user),
         Cmd::Token => client::token(paths).map(|t| println!("{t}")),
+        Cmd::GitCredential { operation: CredentialOperation::Get } => gate::answer_get(paths),
+        Cmd::GitCredential { operation: CredentialOperation::Store | CredentialOperation::Erase } => Ok(()),
+        Cmd::GitToken { repo } => gate::print_token(paths, &repo),
     }
 }
 
