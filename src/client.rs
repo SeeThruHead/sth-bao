@@ -4,11 +4,12 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub type Outcome<T> = Result<T, String>;
 
 const DEFAULT_ADDR: &str = "https://bao.sthloc.vip";
+const ANSWER_WITHIN: Duration = Duration::from_secs(5);
 pub const FRESH_FOR_SECONDS: u64 = 300;
 
 pub enum ApiError {
@@ -84,7 +85,7 @@ fn api_error(error: ureq::Error) -> ApiError {
 }
 
 pub fn send(method: &str, path: &str, token: Option<&str>, body: Option<Value>) -> Result<Value, ApiError> {
-    let request = ureq::request(method, &format!("{}/v1/{path}", addr()));
+    let request = ureq::request(method, &format!("{}/v1/{path}", addr())).timeout(ANSWER_WITHIN);
     let authed = match token {
         Some(t) => request.set("X-Vault-Token", t),
         None => request,

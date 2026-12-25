@@ -14,6 +14,7 @@ sth-bao ssh sth@192.168.0.29 -- uptime        # one-hour SSH certificate, then s
 rsync -e "ssh $(sth-bao ssh-args sth)" ...    # the same certificate for other tools
 sth-bao token                                 # a token, for tools that need one
 sth-bao git-token sth/homelab                 # a ten-minute git-gate token for one repo
+sth-bao with moon-cache MOON_CACHE_TOKEN -- moon run a:b   # a one-scope token, for this command only
 ```
 
 ## git through git-gate
@@ -46,6 +47,13 @@ tokens that each cover one repo:
 
 Paths are relative to the `kv/` engine; what a machine may read is set by its policies in the homelab repo
 (`hosts/ubuntu-docker/openbao/`).
+
+## One token for one command
+
+`sth-bao with <scope> <VARIABLE> -- <command>` asks OpenBao for a token that opens only that scope (the token role
+`auth/token/roles/<scope>`), puts it in the variable for that command alone, and becomes the command. When OpenBao
+refuses, is down or takes more than five seconds, it says so and the command runs without the variable. A value the
+caller already set, such as a CI job's own token, is kept and OpenBao is not asked.
 
 ## Build
 

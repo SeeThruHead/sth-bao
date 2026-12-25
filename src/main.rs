@@ -1,6 +1,7 @@
 mod client;
 mod gate;
 mod kv;
+mod scoped;
 mod ssh;
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -57,6 +58,15 @@ enum Cmd {
         about = "Print a short-lived git-gate token for one repo (owner/name), for Gitea API calls: send it as Basic auth, user git-gate, password the token"
     )]
     GitToken { repo: String },
+    #[command(
+        about = "Run a command with a token for one scope (such as moon-cache) in an environment variable; without OpenBao it runs without the variable"
+    )]
+    With {
+        scope: String,
+        variable: String,
+        #[arg(last = true, required = true)]
+        program: Vec<String>,
+    },
 }
 
 #[derive(Clone, ValueEnum)]
@@ -88,6 +98,7 @@ fn run(paths: &Paths, command: Cmd) -> Outcome<()> {
         Cmd::GitCredential { operation: CredentialOperation::Get } => gate::answer_get(paths),
         Cmd::GitCredential { operation: CredentialOperation::Store | CredentialOperation::Erase } => Ok(()),
         Cmd::GitToken { repo } => gate::print_token(paths, &repo),
+        Cmd::With { scope, variable, program } => scoped::run_with(paths, &scope, &variable, &program),
     }
 }
 
